@@ -1,0 +1,285 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "6f6e7d07-753b-46e9-a067-6c3bdb8e7c71",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        16,
+        16
+      ],
+      "id": "3c0b1078-d78a-474f-8617-783663769a4e",
+      "name": "Webhook",
+      "webhookId": "6f6e7d07-753b-46e9-a067-6c3bdb8e7c71"
+    },
+    {
+      "parameters": {
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        224,
+        16
+      ],
+      "id": "044aebb5-1861-4945-9f5f-eebd1c36a8d0",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "NusiEL3i5DcGspJR",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/rest/oauth2-credential/callback",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "={ $node[\"Webhook\"].json[\"fileName\"]}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        432,
+        16
+      ],
+      "id": "edb7eb16-bb7b-4307-a6d6-fe926618d092",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "你是一位精通中華民國民法與家事法規的資深律師。\n你的任務是專業審查一份「婚前協議書」，並分析其中潛在的法律風險，特別是可能導致甲方與乙方未來衝突、權益不平衡的條款。\n請針對條款提供具體、可行的修訂建議，以促進協議的公平性與穩固性。\n請以 JSON 格式輸出，確保清晰結構。"
+            },
+            {
+              "content": "="
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2,
+      "position": [
+        640,
+        16
+      ],
+      "id": "8f887cf3-b08a-4891-94a2-b581e46220f9",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "evyi8nSPL0Q0DigR",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0e4003fa-6fac-40d5-b9bb-2294916f7204",
+              "leftValue": "=overallRiskLevel： {{ $node[\"OpenAI Chat Model\"].json[\"overallRiskLevel\"]}}",
+              "rightValue": "高",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "4128b564-4d84-4ed3-bf1d-c147fd5c36b5",
+              "leftValue": "=overallRiskLevel： {{ $node[\"OpenAI Chat Model\"].json[\"overallRiskLevel\"] }}",
+              "rightValue": "中",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        992,
+        16
+      ],
+      "id": "d430d790-2370-4b15-a930-05e6dcc0009f",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $node[\"Webhook\"].json[\"clientEmail\"] }}",
+        "subject": "=[自動分析報告] {{ $node[\"Webhook\"].json[\"clientName\"] }} 您的合約風險初步分析結果（風險等級：{{ $node[\"OpenAI Chat Model\"].json[\"overallRiskLevel\"] }}）",
+        "message": "=<p>親愛的 {{ $node[\"Webhook\"].json[\"clientName\"] }} 先生/女士：</p>\n<p>您提交的合約文件已完成 AI 法律分析，以下是我們的初步報告：</p>\n\n<h2>📋 1. 整體風險評估</h2>\n<p><strong>風險等級：</strong> <span style=\"font-size: 1.2em; color: \n    {{ (\n        $node[\"OpenAI Chat Model\"].json[\"overallRiskLevel\"] === '高' ? '#D32F2F' : \n        $node[\"OpenAI Chat Model\"].json[\"overallRiskLevel\"] === '中' ? '#FFC107' : \n        '#4CAF50'\n    ) }}\">\n    {{ $node[\"OpenAI Chat Model\"].json[\"overallRiskLevel\"] }}\n</span></p>\n\n<h3>總體評語：</h3>\n<p>{{ $node[\"OpenAI Chat Model\"].json[\"summary\"] }}</p>\n\n<h2>⚠️ 2. 潛在衝突點與修訂建議</h2>\n<table border=\"1\" style=\"width:100%; border-collapse: collapse;\">\n    <thead>\n        <tr style=\"background-color: #f2f2f2;\">\n            <th style=\"padding: 8px;\">條款編號</th>\n            <th style=\"padding: 8px;\">爭議描述</th>\n            <th style=\"padding: 8px;\">風險評級</th>\n            <th style=\"padding: 8px;\">修訂建議</th>\n        </tr>\n    </thead>\n    <tbody>\n        {{ $node[\"OpenAI Chat Model\"].json[\"potentialConflicts\"].map(conflict => \n            `<tr>\n                <td style=\"padding: 8px;\">${conflict.clauseNo}</td>\n                <td style=\"padding: 8px;\">${conflict.issueDescription}</td>\n                <td style=\"padding: 8px;\">${conflict.riskRating}</td>\n                <td style=\"padding: 8px;\">${conflict.revisionSuggestion}</td>\n            </tr>`\n        ).join('') }}\n    </tbody>\n</table>\n\n<h2>💡 3. 律師總體建議</h2>\n<p>{{ $node[\"OpenAI Chat Model\"].json[\"generalRecommendations\"] }}</p>\n\n<hr>\n\n<p>我們建議您仔細閱讀分析結果。如果您被評級為<strong>「高」或「中」風險</strong>，我們的真人顧問將會主動與您聯繫，提供進一步的深度諮詢。</p>\n<p>此致，</p>\n<p>AI 法律諮詢服務團隊 敬上</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1232,
+        16
+      ],
+      "id": "b6d80543-6dd7-45ad-b6f5-92124d222253",
+      "name": "Send a message",
+      "webhookId": "367691a1-1012-4ded-942b-e0a0349da002",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yiMFrF7HGWWCge1C",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hooks.slack.com/services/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",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "={\n  \"channel\": \"#n8n-legal-bot\",\n  \"username\": \"法律警報系統\",\n  \"icon_emoji\": \":warning:\",\n  \"text\": \"*🚨 新中/高風險合約警報！立即介入！🚨*\\n\\n客戶姓名: {{ $node[\\\"Webhook\\\"].json[\\\"clientName\\\"] }}\\n風險等級: {{ $node[\\\"OpenAI Chat Model\\\"].json[\\\"overallRiskLevel\\\"] }}\\n摘要: {{ $node[\\\"OpenAI Chat Model\\\"].json[\\\"summary\\\"] }}\\n\\n下一步: 請聯繫客戶 ({{ $node[\\\"Webhook\\\"].json[\\\"clientEmail\\\"] }})。\\n文件連結: [這裡放入您雲端儲存節點輸出的文件分享連結]\"\n}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1152,
+        -160
+      ],
+      "id": "d2baaeea-666d-4b24-b01e-cb79829b19f1",
+      "name": "HTTP Request1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "037bd5d0-9ff7-493d-b428-3f46d0a96154",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7df194cbf68929d54454a0945d1fc78b7f8a4c44c27222b8ce675ad99456c605"
+  },
+  "id": "DLMpP0htIhsBePaF",
+  "tags": []
+}
